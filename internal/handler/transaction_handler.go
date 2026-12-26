@@ -66,6 +66,11 @@ func (h *TransactionHandler) Create(w http.ResponseWriter, r *http.Request) {
 		PaymentMethod:   pm,
 	}
 
+	if err := transaction.ValidateAmount(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
 	if err := h.service.Create(transaction); err != nil {
 		log.Printf("erro ao criar transação: %v", err)
 		http.Error(w, "erro ao criar transação", http.StatusInternalServerError)
@@ -168,6 +173,11 @@ func (h *TransactionHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Type:          domain.TransactionType(req.Type),
 		Date:          date,
 		PaymentMethod: pm,
+	}
+
+	if err := transaction.ValidateAmount(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 
 	if err := h.service.UpdateWithScope(id, scope, transaction); err != nil {

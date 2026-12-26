@@ -14,6 +14,9 @@ func NewTransactionService(repo *repository.TransactionRepository) *TransactionS
 }
 
 func (s *TransactionService) Create(t *domain.Transaction) error {
+	if err := t.ValidateAmount(); err != nil {
+		return err
+	}
 	if err := s.repo.Create(t); err != nil {
 		return err
 	}
@@ -63,6 +66,9 @@ func (s *TransactionService) Delete(id string) error {
 }
 
 func (s *TransactionService) Update(t *domain.Transaction) error {
+	if err := t.ValidateAmount(); err != nil {
+		return err
+	}
 	return s.repo.Update(t)
 }
 
@@ -88,6 +94,9 @@ func (s *TransactionService) DeleteWithScope(id string, scope string) error {
 }
 
 func (s *TransactionService) UpdateWithScope(id string, scope string, t *domain.Transaction) error {
+	if err := t.ValidateAmount(); err != nil {
+		return err
+	}
 	existing, err := s.repo.FindByID(id)
 	if err != nil {
 		return err
