@@ -204,3 +204,66 @@ Also have a look at the [FAQ](FAQ.md).
 ---
 
 Looking for alternatives? [https://awesome-go.com/#database](https://awesome-go.com/#database).
+
+### Valores de despesas e estornos
+
+A partir da migration `000007_signed_expenses`, `EXPENSE` usa valor negativo
+para gastos e positivo para estornos/créditos. `INCOME` permanece positivo.
+Valores devem ser diferentes de zero, ter até duas casas decimais e módulo
+máximo de 99.999.999,99. A API responde HTTP 400 para valores inválidos.
+
+Exemplo: receita de 1.000, despesa de -100 e estorno de +30 resultam em
+70 de despesa líquida e saldo de 930. O resumo mensal retorna `Expense` como
+saída líquida (70 neste exemplo), podendo ser negativo quando os créditos
+superam os gastos. Estornos continuam classificados como `EXPENSE`.
+
+A migration inverte o sinal de todas as despesas existentes para preservar
+seu efeito financeiro anterior, inclusive ajustes negativos. Valores legados
+zerados ou receitas negativas impedem a migration e devem ser revisados.
+O rollback inverte novamente os sinais das despesas, inclusive novos estornos.
+A API aplica migrations automaticamente ao iniciar. Faça backup antes de
+iniciar a nova versão e mantenha as gravações suspensas, coordenando a
+atualização do backend e frontend: clientes antigos enviam gastos positivos e
+não são compatíveis com a nova convenção. Não execute versões antigas após
+migrar sem antes fazer rollback. Se já existirem créditos positivos lançados
+como despesas, eles precisam ser identificados e revisados antes da migração,
+pois o sistema anterior os contabilizava como gastos.
+
+Validação: `go test ./...`. O teste de integração de estornos é opcional e usa
+um schema exclusivo, removido ao terminar. Para rodá-lo, aponte
+`REFUNDS_TEST_DATABASE_URL` para um PostgreSQL **descartável** e execute
+`go test ./internal/repository -run TestExpenseRefundsPostgres -v`.
+Ele verifica migração/rollback, rejeição atômica de dados legados inválidos,
+criação/edição pela API, listagem, resumo mensal e alteração de recorrências.
+
+### Compose com imagens de QA e produção
+
+O Compose integrado usa imagens prontas, sem realizar builds. A variável
+`IMAGE_TAG` seleciona a versão dos serviços `app` e `web` (padrão: `prod`).
+`API_IMAGE` e `WEB_IMAGE` definem os nomes das imagens, com os padrões
+`gastano-api` e `gastano-web`. Para um registry, use nomes completos, sem a tag.
+
+Na pasta que contém os dois repositórios, construa as imagens de QA:
+
+```bash
+docker build -t gastano-api:qa ./gastano_menos
+docker build --build-arg VITE_API_URL=/api -t gastano-web:qa ./gastano-menos-web
+```
+
+No diretório `gastano_menos`, selecione a versão ao subir:
+
+```bash
+IMAGE_TAG=qa docker compose up -d --no-build
+# Para imagens construídas com a tag prod:
+IMAGE_TAG=prod docker compose up -d --no-build
+```
+
+Também é possível definir `IMAGE_TAG=qa` ou `IMAGE_TAG=prod` no `.env` do
+servidor e executar `docker compose up -d --no-build`.
+Quando as imagens estiverem em um registry, publique-as com os nomes configurados
+e execute `docker compose pull` com a mesma tag antes de subir os serviços.
+
+A troca da tag mantém o banco e o volume existentes. Não representa um ambiente
+isolado de QA. As migrations são aplicadas automaticamente ao iniciar a API;
+voltar a uma imagem antiga não desfaz migrations. A migration de despesas exige
+atualizar backend e frontend em conjunto, conforme a seção de estornos acima.

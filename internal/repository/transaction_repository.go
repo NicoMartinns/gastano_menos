@@ -127,7 +127,7 @@ func (r *TransactionRepository) GetMonthlySummary(year int) ([]domain.MonthlySum
 		SELECT 
 			m.month,
 			COALESCE(SUM(CASE WHEN t.type = 'INCOME'  THEN t.amount ELSE 0 END), 0) AS income,
-			COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amount ELSE 0 END), 0) AS expense
+			COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN -t.amount ELSE 0 END), 0) AS expense
 		FROM months m
 		LEFT JOIN transactions t
 			ON EXTRACT(MONTH FROM t.date)::int = m.month

@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_USER: gastano_admin
       POSTGRES_PASSWORD: gastano_senha123
-      POSTGRES_DB: gastano_db
+      POSTGRES_DB: ${DB_NAME:-gastano_db}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -18,8 +18,8 @@ services:
       retries: 5
 
   app:
-    container_name: gastano_app
-    build: .
+    container_name: gastano_app_${IMAGE_TAG:-prod}
+    image: ${API_IMAGE:-gastano-api}:${IMAGE_TAG:-prod}
     ports:
       - "127.0.0.1:8080:8080"
     environment:
@@ -28,17 +28,15 @@ services:
       DB_PORT: 5432
       DB_USER: gastano_admin
       DB_PASSWORD: gastano_senha123
-      DB_NAME: gastano_db
+      DB_NAME: ${DB_NAME:-gastano_db}
       JWT_SECRET: MaxVerstappenFoiCampeaoEm2021PelaRedBull
     depends_on:
       postgres:
         condition: service_healthy
 
   web:
-    build:
-      context: ../gastano-menos-web
-      args:
-        VITE_API_URL: /api
+    container_name: gastano_web_${IMAGE_TAG:-prod}
+    image: ${WEB_IMAGE:-gastano-web}:${IMAGE_TAG:-prod}
     ports:
       - "80:80"
     depends_on:
